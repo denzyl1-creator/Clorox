@@ -1,0 +1,143 @@
+Build a complete, playable 2D top-down action RPG/PvP game in the browser using HTML5 Canvas and vanilla JavaScript (single index.html, no external assets, all art drawn procedurally with canvas shapes). 60 FPS, polished, and fully single-player (all other "players" are AI bots that act like players).
+
+
+## ART STYLE (Zombs Royale look)
+- Strict top-down view, flat vector/cartoon style, clean shapes, minimal soft shading, thin darker outlines on everything.
+- Characters are a large solid-color circle (no face) with two small circle hands that hold and swing weapons. Skin color is selectable. Races get small visual tells: Shinigami wear a dark ring (robe) plus a sword, Hollows get a white mask-fragment shape on the head, Quincy get a blue glowing cross emblem and a bow.
+- Light-green grass with a faint tile grid. Props: orange crates with diagonal planks, round bushes (dark green ring with pale blue-white center), rocks, buildings seen from above.
+- Circular glowing blue boundary ring around each map. Chunky rounded UI with bold white text and drop shadow. Hit effects are white flashes, colored circle particles, and floating damage numbers.
+- Soft ground shadows under characters and props, and a slight y-sort/layering so tall objects (trees, roofs) draw over characters when the player walks behind or under them.
+
+
+## MAP DESIGN (make the maps feel hand-crafted)
+Do NOT scatter props randomly. Each map is a hand-designed layout defined in a data structure (arrays of zones, buildings, props, spawn points, paths), large enough to explore (about 4000x4000 units for free-roam worlds), with a minimap and a full-map view (press N).
+
+
+**General map rules**
+- Every map has clear **zones/districts** with a distinct look and purpose, **landmarks** visible from afar (towers, giant statues, glowing crystals) so players can navigate, and **paths** (stone roads, sand trails) that connect key locations.
+- Mix **open areas** for duels and spells with **tight areas** (alleys, ruins, courtyards) for close combat. Use **cover** (walls, crates, pillars) so ranged fighters have something to hide behind and melee fighters can flank.
+- Enough variety in the terrain: water or lava (slows or damages), tall grass or dark sand (hides the player from AI at distance), ice or slick floor (low friction), and spikes or hazards in some zones.
+- Place mission boards, NPC shops, trainers, reroll altars, and spawn points deliberately at hubs. Spawn enemies in camps tied to zones (tougher ones further from the hub). Mark safe zones (no PvP, no AI aggro) around hubs.
+- Add ambient life and detail: drifting leaves or sand particles, flickering lanterns, animated water, glowing crystals, clouds' shadows moving over the ground.
+- Add a day/night or ambient lighting tint per world.
+
+
+**World layouts**
+- **Soul Society:** a walled city in the center with a main road, Division barracks (each with a color banner), a big central tower, a market street, training grounds with dummies, and a rim of forest and a river with bridges. Outer Rukongai slums to the south with narrow alleys and a cemetery. A hidden underground cave with the Shikai meditation spot.
+- **Hueco Mundo:** a huge open desert with dunes, giant bone ribs and skulls as landmarks, crystal-tree forests, a ruined palace (Las Noches) with a courtyard, long corridors, and a throne room boss arena, plus a sinkhole pit region where Menos nests spawn. Low visibility sandstorm zones.
+- **Wandenreich:** a cold geometric fortress with a main hall, ice plazas (low-friction), glowing cyan rail lines on the floor, tower rooms, a training yard, laboratory wing (Cybernetics quests), and a throne chamber. Snowfall particles.
+- **Karakura Town (raid map):** a symmetrical-ish town grid for fair team play: streets, a school, a park in the center (King of the Hill point), a bridge, two team bases at opposite ends with flag spots (Capture the Flag), rooftops, and alleys for flanking.
+- **Arenas:** a small Ranked 1v1 arena (circular, a few pillars and crates for cover) and a large Clan War field with fortified bases at each end and objectives in the middle.
+- **Inner World:** a surreal stylized arena for the Shikai fight with a mood-changing sky and floating platforms.
+- **Hollow obby:** a challenging obstacle course with moving platforms, falling floors, spike traps, and checkpoints.
+
+
+## PHYSICS
+Build a small, custom 2D physics system (no external libraries) with a fixed timestep (60 Hz) and interpolation for rendering.
+
+
+- **Collision shapes:** circles (characters, projectiles, boulders, barrels) and axis-aligned or rotated rectangles (walls, crates, buildings). Use spatial partitioning (a uniform grid) so collision stays fast with hundreds of entities.
+- **Solid vs. soft:** walls, buildings, and cliffs are static and block movement and projectiles. Characters slide along walls (no sticking, proper sliding along edges and corners). Characters are circle bodies that push each other apart (soft collision with mass-based pushing).
+- **Movement physics:** velocity, acceleration, and friction (different per surface: grass normal, sand slightly slower, ice slippery with long slide, mud slow, water slows and splashes). Dashes apply an impulse and are stopped by walls.
+- **Knockback:** hits apply an impulse based on attack strength and the target's mass, decaying with friction. Heavy hits (combo finisher, critical) can send enemies flying into walls for **wall-slam bonus damage and a stun**. Enemies that hit other enemies while being knocked back push or damage them too.
+- **Pushable and dynamic objects:** crates, barrels, and boulders can be pushed by walking into them or hit by knockback. They have mass, friction, and bounce off walls with restitution. Heavy objects move slowly.
+- **Destructible objects:** crates, barrels, fences, and some walls have HP and break into debris pieces (small physics particles that scatter and fade). Crates drop loot. Explosive barrels explode and damage and knock back everything nearby (AoE with distance falloff and chain reactions).
+- **Projectiles:** arrows and energy waves are physical entities: they have velocity, can be blocked by walls, can be deflected by a perfect parry (reversed back at the shooter), and can hit crates and barrels. Arrows may arc slightly and stick into walls or bodies briefly.
+- **Ability physics:** AoE blasts push things outward with a radial impulse, pull moves (Kido bind, gravity) apply attractive force, shockwaves ripple outward and knock down everything, ground slams make debris and cracks.
+- **Hazards:** spikes, lava, and falling-floor tiles interact with physics bodies (knock someone into lava and they take damage). Ragdoll-free: downed characters just slump and become a lootable/grippable body with a small collision circle.
+- **Environment:** grass and bushes sway when characters walk through them, water ripples, sand kicks up dust particles when dashing. Camera shake and hit-stop (a 2-4 frame pause on heavy hits) for impact feel.
+- Add a **debug toggle (F3)** that draws hitboxes, collision shapes, grid cells, and velocities.
+
+
+## 1. RACES & FACTIONS
+The player starts as a **Lost Soul** (weak, plain, basic fists, tutorial area) and chooses one of three paths. Each path spawns the player in a distinct world map with unique mechanics.
+
+
+**Shinigami (Soul Reapers)**
+- Spawn in the Soul Society. Wield a Zanpakuto.
+- Join one of several Divisions (each with a color and a small passive bonus) to get Division quests.
+- Unlock Shikai, Bankai, Vizard mode, and True Bankai as progression milestones (see Section 2).
+
+
+**Hollow / Arrancar**
+- Spawn in Hueco Mundo. Evolve through stages by consuming (killing and absorbing) other Hollows: Fishbone -> Menos -> Adjuchas -> Vasto Lorde. Each stage changes body size, mass, stats, and abilities.
+- Press Ctrl+K to rip off the mask. Browsers may intercept Ctrl+K, so also allow holding K for 2 seconds as a fallback. This becomes an Arrancar or Vastocar.
+- Unlocks Partial Resurrection, Full Resurrection, and Segunda.
+
+
+**Quincy**
+- Spawn in the Wandenreich. Use a spirit bow and Blut techniques.
+- Unlock Schrifts, Voltstanding, and Cybernetic enhancements through PvE quests.
+
+
+## 2. PROGRESSION & GRADING
+- Players start at **Grade 5** and climb to Grade 4, 3, 2, and finally **Elite Grade**.
+- **Mission Board:** repeatable tasks (defeat X Hollows, defeat a rival NPC, escort, collect) plus Division duties for Shinigami. Missions give XP, currency, and Grade progress. Each world has its own board, and the missions are themed to the race.
+- **Inner World & Awakening Quests (Grade 2):** unlock the race's base transformation.
+  - Shinigami: a meditation mini-game, then fight your Shikai spirit in the Inner World arena.
+  - Hollow: the obby course, then Partial Resurrection.
+  - Quincy: a trial against a Wandenreich elite to unlock Schrift.
+- **Endgame Unlocks (Elite Grade):** multi-stage quests for ultimate forms (Bankai, Full Resurrection, Voltstanding). Requirements: win a raid or ranked matches, defeat world bosses (including a giant snake boss called "Bawa / Ball of Snake"), and grip Elite Grade enemy players without dying. Show quest progress in a quest log menu.
+
+
+## 3. COMBAT & BUILD CUSTOMIZATION
+
+
+**Core combat (Type Soul style)**
+- M1 combo: 4-hit chain. Hits 1-3 are fast, and hit 4 has a bigger arc, knockback, and endlag. The combo resets after a delay. Every attack has startup, active, and recovery frames. Whiffing is punished with extra recovery.
+- **Weapon criticals:** a charged or finisher hit (hold M1 or the final combo hit) that deals big damage and breaks posture.
+- **Feint (Right-Click):** cancels an attack during startup so players can bait blocks and parries. Costs a bit of stamina.
+- **Block (hold F):** reduces damage and drains Posture. If Posture breaks, a 1.5s stun. **Perfect block/parry** (F within 0.2s of impact): no damage, stuns the attacker briefly, refunds posture.
+- **Flashstep / Dash:** Q is a short dash with brief i-frames and a cooldown. Shift+Q is a longer, more expensive dash (a flash-step burst) that can cancel the end of an attack.
+- **Gripping (B):** when an enemy reaches 0 HP they become Downed instead of dying. Standing over them and holding B for 2 seconds grips them (confirms the kill, gives XP, progresses quests, drops loot). A downed player can be gripped by anyone, and gripping can be interrupted by damage. NPCs can be downed and gripped too.
+- Bars: HP, Posture, Stamina, and Reiatsu (energy that builds from dealing and taking damage and slowly regenerates).
+- Hitstun, knockback (see Physics), a "stagger" state, and status effects (bleed, stun, slow, burn).
+
+
+**Skill Trees (press M to open)**
+- The player starts with **zero moves unlocked**. Only M1, block, feint, dash, and grip are available. All abilities (the 1-4 hotkey moves) must be bought from the skill tree.
+- Ranking up earns **Skill Points (SP)**. Draw the tree as a node graph with connecting lines, locked nodes grayed out, and a tooltip on hover showing the cost, description, and requirements. A reset button costs currency.
+- Five trees:
+  1. **Kendo:** sword combos, extra M1 hits, counter-slash, critical upgrades.
+  2. **Hakuda:** hand-to-hand martial arts, with fast punches, grabs, and kicks. **Mutually exclusive with Kendo** (picking one locks out the other, with a warning popup).
+  3. **Kido:** ranged and ability attacks (energy bolts, binds, barriers, AoE blasts).
+  4. **Speed:** movement and Flashstep upgrades (more charges, longer range, shorter cooldown, afterimage dodges).
+  5. **Medic:** self-heals, healing aura for allies, bleed removal, revive.
+- Unlocked moves are placed into 4 hotkey slots (1-4) using a drag-and-drop loadout screen. Race-specific moves (Shikai, Cero, Blut) come from race nodes in the tree and from transformations.
+
+
+**RNG elements & gear**
+- **Rerolls:** clan/bloodline, weapon type, and elemental ability are randomized with reroll tokens (earned from codes entered in a "Codes" menu, raids, and boss drops). Each reroll shows a spin animation with rarity colors (Common, Rare, Epic, Legendary).
+- **Accessories and boss drops** boost defense, health, posture, and transformation duration. Include an inventory with equip slots (2 accessories, 1 weapon skin).
+
+
+## 4. GAME MODES & ENDGAME ACTIVITIES
+- **Faction Raids:** hourly events (a 5-minute in-game timer) that pit factions against each other with AI-controlled teams. Modes include Team Deathmatch, King of the Hill, and Capture the Flag on the Karakura Town map. Winners earn raid shop currency and rare drops like **Hogyoku Fragments**. Show a raid countdown on the HUD.
+- **Ranked PvP:** 1v1 on the ranked arena against ELO-matched AI opponents. Track ELO, win/loss, ranks (Bronze to Champion), and unlockable titles shown under the player's name.
+- **Clan Wars:** large-scale team fights (10v10 AI) on the Clan War field, earning clan points and rewards.
+- **Free roam / world exploration:** each world has mission boards, NPC shops, roaming enemies (Hollows, rival NPCs), and a world boss that respawns.
+- Optional: a small Battle Royale mode with a shrinking ring and crates, reusing the same combat.
+
+
+## ENEMY AI
+- AI uses the same combat rules and the same physics: blocks, parries, feints, dashes, grips downed players, and uses skills.
+- AI navigates the maps with pathfinding (grid-based A*) around walls and hazards, uses cover against ranged attackers, flanks, and tries to knock opponents into hazards or walls.
+- Difficulty (Easy/Normal/Hard) scales reaction time and parry chance. Elite AI and bosses have unique patterns and phases.
+
+
+## CONTROLS
+WASD move, mouse aim, Left Click M1, Right Click feint, F block/parry, Q dash, Shift+Q long dash, B grip, 1-4 abilities, R transformation/awakening, Ctrl+K (or hold K) rip mask, M skill tree, N map, J quest log, I inventory, F3 debug view, Esc pause.
+
+
+## TECHNICAL REQUIREMENTS
+- Clean, modular, commented code: Player, Enemy, Weapon, Ability, Projectile, Particle, Camera, QuestManager, SkillTree, Inventory, World, MapLoader, PhysicsWorld (bodies, colliders, spatial grid), Pathfinder classes, plus a combat state machine.
+- Maps defined as data (JSON-like objects) so layouts are easy to edit, not hardcoded in draw functions.
+- One config object at the top for balance and physics (damage, cooldowns, combo timing, SP costs, XP curves, grade thresholds, friction values, knockback multipliers, masses, restitution).
+- Save progress (race, grade, SP, unlocked nodes, ELO, inventory) to localStorage, with a "Reset save" button.
+- Smooth camera follow with screenshake and hit-stop on heavy hits. Arc-based melee hitboxes. Only render what is on screen (culling) and cap particle counts for performance.
+- Web Audio API for simple generated sound effects, including different footstep sounds per surface and crate-break and explosion sounds.
+- Main menu -> Lost Soul tutorial -> race selection screen -> world spawn. Include a HUD with minimap, pause menu, and death/respawn screen.
+- Build it in this order so each step works before the next: (1) movement, physics core (collision, friction, knockback), M1 combo, block/parry, dash; (2) bars, downed state and gripping; (3) one polished map with zones, props, destructibles, and pushable objects; (4) skill tree with M menu; (5) Lost Soul tutorial and the three race worlds; (6) mission board and grading; (7) transformations and endgame quests; (8) AI with pathfinding, raids, ranked, clan wars.
+
+
+Deliver the complete working code in one file.
